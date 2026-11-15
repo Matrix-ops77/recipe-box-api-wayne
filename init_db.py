@@ -1,5 +1,6 @@
 """Create and seed recipes.db. Run once after cloning: python init_db.py"""
 
+import os
 import sqlite3
 
 SCHEMA = """
@@ -8,7 +9,14 @@ CREATE TABLE IF NOT EXISTS recipes (
     title TEXT NOT NULL UNIQUE,
     ingredients TEXT NOT NULL,
     instructions TEXT NOT NULL DEFAULT '',
-    is_public INTEGER NOT NULL DEFAULT 1
+    is_public INTEGER NOT NULL DEFAULT 1,
+    owner_id INTEGER
+);
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY,
+    username TEXT NOT NULL UNIQUE,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL
 );
 """
 
@@ -33,7 +41,7 @@ SEED = [
     ),
 ]
 
-connection = sqlite3.connect("recipes.db")
+connection = sqlite3.connect(os.path.join(os.path.dirname(os.path.abspath(__file__)), "recipes.db"))
 connection.executescript(SCHEMA)
 existing = connection.execute("SELECT COUNT(*) FROM recipes").fetchone()[0]
 if existing == 0:
