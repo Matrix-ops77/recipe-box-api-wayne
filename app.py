@@ -79,12 +79,22 @@ def require_token(view):
         try:
             claims = jwt.decode(parts[1], JWT_SECRET, algorithms=["HS256"], options={"require": ["sub", "exp"]})
             g.user_id = claims["sub"]
+            g.role = claims.get("role", "user")
         except jwt.ExpiredSignatureError:
             return jsonify({"error": "token expired, please log in again"}), 401
         except jwt.PyJWTError:
             return jsonify({"error": "missing or invalid token"}), 401
         return view(*args, **kwargs)
     return protected
+
+
+def enforce_owner_or_admin(owner_id):
+    is_owner = owner_id is not None and str(owner_id) == g.user_id
+    is_admin = getattr(g, "role", "user") == "admin"
+
+    if not (is_owner or is_admin):
+        return jsonify({"error": "forbidden"}), 403
+    return None
 
 
 @app.post("/recipes")
@@ -129,8 +139,9 @@ def update_recipe(recipe_id):
         return jsonify({"error": "recipe not found"}), 404
 
     owner_id = existing["owner_id"]
-    if owner_id is None or str(owner_id) != g.user_id:
-        return jsonify({"error": "forbidden"}), 403
+    forbidden = enforce_owner_or_admin(owner_id)
+    if forbidden is not None:
+        return forbidden
 
     fields, values = [], []
     for column in ("title", "ingredients", "instructions"):
@@ -170,16 +181,19 @@ def delete_recipe(recipe_id):
         return jsonify({"error": "recipe not found"}), 404
 
     owner_id = existing["owner_id"]
-    if owner_id is None or str(owner_id) != g.user_id:
-        return jsonify({"error": "forbidden"}), 403
+    forbidden = enforce_owner_or_admin(owner_id)
+    if forbidden is not None:
+        return forbidden
 
     cur = db.execute(
-        "DELETE FROM recipes WHERE id = ? AND owner_id = ?",
-        (recipe_id, owner_id),
+        "DELETE FROM recipes WHERE id = ?",
+        (recipe_id,),
     )
     db.commit()
+
     if cur.rowcount == 0:
         return jsonify({"error": "recipe not found"}), 404
+
     return "", 204
 
 
@@ -237,7 +251,7 @@ def login():
     db = get_db()
     # Look up by username; get only the fields we need
     row = db.execute(
-        "SELECT id, username, password_hash FROM users WHERE username = ?",
+        "SELECT id, username, password_hash, role FROM users WHERE username = ?",
         (username,),
     ).fetchone()
 
@@ -251,6 +265,6 @@ def login():
     # No password, no password_hash in response.
     if not JWT_SECRET:
         return jsonify({"error": "JWT secret is not configured"}), 500
-    payload = {"sub": str(row["id"]), "exp": datetime.now(timezone.utc) + timedelta(hours=1)}
+    payload = {"sub": str(row["id"]), "role": row["role"], "exp": datetime.now(timezone.utc) + timedelta(hours=1)}
     token = jwt.encode(payload, JWT_SECRET, algorithm="HS256")
-    return jsonify({"id": row["id"], "username": row["username"], "token": token}), 200
+    return jsonify({"id": row["id"], "username": row["username"], "role": row["role"], "token": token}), 200
