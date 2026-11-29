@@ -18,7 +18,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 load_dotenv()
 JWT_SECRET = os.getenv("JWT_SECRET")
 
-DATABASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "recipes.db")
+DATABASE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "recipes.db")
 
 app = Flask(__name__)
 
