@@ -10,6 +10,7 @@ import sqlite3
 from flask import Blueprint, g, jsonify, request
 
 from .db import get_db
+from .recipes_service import ValidationError, create_recipe_service
 from .security import enforce_owner_or_admin, require_token
 
 recipes_bp = Blueprint("recipes", __name__, url_prefix="/recipes")
@@ -44,28 +45,13 @@ def get_recipe(recipe_id):
 @recipes_bp.post("")
 @require_token
 def create_recipe():
-    data = request.get_json(silent=True)
-    if not data or not data.get("title") or not data.get("ingredients"):
-        return jsonify({"error": "title and ingredients are required"}), 400
-    db = get_db()
+    data = request.get_json(silent=True) or {}
     try:
-        cur = db.execute(
-            "INSERT INTO recipes (title, ingredients, instructions, is_public, owner_id)"
-            " VALUES (?, ?, ?, ?, ?)",
-            (
-                data["title"],
-                data["ingredients"],
-                data.get("instructions", ""),
-                1 if data.get("is_public", True) else 0,
-                g.user_id,
-            ),
-        )
-        db.commit()
+        row = create_recipe_service(data, g.user_id)
+    except ValidationError as exc:
+        return jsonify({"error": str(exc)}), 400
     except sqlite3.IntegrityError:
         return jsonify({"error": "a recipe with that title already exists"}), 409
-    row = db.execute(
-        "SELECT * FROM recipes WHERE id = ?", (cur.lastrowid,)
-    ).fetchone()
     return jsonify(recipe_to_dict(row)), 201
 
 
