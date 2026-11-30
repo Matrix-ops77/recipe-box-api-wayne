@@ -10,10 +10,10 @@ blueprints: auth for register/login, recipes for everything else.
 
 from flask import Flask, jsonify
 
-from .auth import auth_bp
 from .config import CONFIG, DevelopmentConfig
 from .db import close_db, init_db
-from .recipes import recipes_bp
+from .routes.auth import auth_bp
+from .routes.recipes import recipes_bp
 
 
 def create_app(config_name="development"):

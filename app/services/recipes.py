@@ -5,8 +5,7 @@ gives plain values back, so it can be called from a script or a test
 without an HTTP request in sight.
 """
 
-from .db import get_db
-from .recipes_data import (
+from ..data.recipes import (
     delete_recipe_row,
     get_recipe_owner,
     get_recipe_row,
@@ -14,6 +13,7 @@ from .recipes_data import (
     list_recipes_rows,
     update_recipe_row,
 )
+from ..db import get_db
 
 
 class ValidationError(Exception):

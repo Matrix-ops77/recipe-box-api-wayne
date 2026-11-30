@@ -12,7 +12,7 @@ import sqlite3
 
 from flask import Blueprint, g, jsonify, request
 
-from .recipes_service import (
+from ..services.recipes import (
     ForbiddenError,
     NotFoundError,
     ValidationError,
@@ -22,7 +22,7 @@ from .recipes_service import (
     list_recipes_service,
     update_recipe_service,
 )
-from .security import require_token
+from ..middleware import require_token
 
 recipes_bp = Blueprint("recipes", __name__, url_prefix="/recipes")
 
