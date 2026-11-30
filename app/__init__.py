@@ -12,7 +12,7 @@ from flask import Flask, jsonify
 
 from .auth import auth_bp
 from .config import CONFIG, DevelopmentConfig
-from .db import close_db
+from .db import close_db, init_db
 from .recipes import recipes_bp
 
 
@@ -38,6 +38,11 @@ def create_app(config_name="development"):
 
     # Close the SQLite connection when the app context ends.
     app.teardown_appcontext(close_db)
+
+    # A test app is thrown away after the run, so it gets a database that is
+    # created and seeded for it. The development database is never touched.
+    if app.config.get("TESTING"):
+        init_db(app)
 
     # Blueprints. The recipes blueprint carries url_prefix="/recipes", so its
     # routes land on exactly the paths the API has always used.
