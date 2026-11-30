@@ -7,17 +7,33 @@ Everything else stays in the app package.
 
 import os
 
+from dotenv import load_dotenv
+
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# Load the real values from .env. That file is gitignored and never
+# committed. .env.example holds the same keys with dummy values and IS
+# committed, so a new clone knows which variables have to be set.
+load_dotenv(os.path.join(BASE_DIR, ".env"))
+
+# Fail fast: if the required secret is missing, the app refuses to start
+# instead of failing later with a confusing 401 at request time.
+if not os.getenv("JWT_SECRET"):
+    raise RuntimeError(
+        "JWT_SECRET is not set. Copy .env.example to .env and set a value "
+        "for JWT_SECRET before starting the app."
+    )
 
 
 class Config:
     """Settings shared by every environment."""
 
-    # Placeholder for now - real secret loading comes in a later unit.
-    JWT_SECRET = "dev-secret-change-me"
+    # Where the SQLite file lives. Override per environment as needed.
+    DATABASE = os.getenv("DATABASE_PATH") or os.path.join(BASE_DIR, "recipes.db")
 
-    # Where the SQLite file lives.
-    DATABASE = os.path.join(BASE_DIR, "recipes.db")
+    # The JWT signing key. It is read from the environment so it is never
+    # in the repo - create_app() refuses to start if it is missing.
+    JWT_SECRET = os.getenv("JWT_SECRET")
 
     TESTING = False
     DEBUG = False
@@ -27,7 +43,6 @@ class DevelopmentConfig(Config):
     """Local development: verbose errors."""
 
     DEBUG = True
-    # DATABASE stays the same as Config, so no need to repeat it
 
 
 class TestingConfig(Config):
@@ -40,8 +55,6 @@ class TestingConfig(Config):
 class ProductionConfig(Config):
     """Production: no debug output."""
 
-    # Same DATABASE as Config (recipes.db), so no override
-    # DEBUG stays False from Config
     pass
 
 
