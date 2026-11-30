@@ -63,7 +63,7 @@ def enforce_owner_or_admin(owner_id):
     return None
 
 
-def create_app(config_name=None):
+def create_app(config_name="development"):
     """Build and return the Recipe Box API application.
 
     Each call creates an independent app with its own configuration, so a
@@ -74,9 +74,6 @@ def create_app(config_name=None):
     overrides applied on top of the development defaults.
     """
     app = Flask(__name__)
-
-    if config_name is None:
-        config_name = os.getenv("APP_ENV", "development")
 
     if isinstance(config_name, str):
         app.config.from_object(CONFIG.get(config_name, DevelopmentConfig))
