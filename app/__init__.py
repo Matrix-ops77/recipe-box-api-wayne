@@ -12,20 +12,40 @@ from functools import wraps
 
 import jwt
 from dotenv import load_dotenv
-from flask import Flask, g, jsonify, request
+from flask import Flask, current_app, g, jsonify, request
 from werkzeug.security import generate_password_hash, check_password_hash
 
-load_dotenv()
-JWT_SECRET = os.getenv("JWT_SECRET")
 
-DATABASE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "recipes.db")
+def create_app(config_name=None):
+    """Build and return the Recipe Box API application.
 
-app = Flask(__name__)
+    Each call creates an independent app with its own configuration, so a test
+    can ask for a different DATABASE or secret than development does.
+    For now config_name is accepted but not used.
+    """
+    load_dotenv()
+    JWT_SECRET = os.getenv("JWT_SECRET")
+
+    DATABASE = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "recipes.db"
+    )
+
+    app = Flask(__name__)
+    app.config["JWT_SECRET"] = JWT_SECRET
+    app.config["DATABASE"] = DATABASE
+    app.config["TESTING"] = False
+
+    return app
+
+
+# Temporary bridge: the routes below still decorate a module-level app.
+# Once the routes move inside create_app, this line goes away.
+app = create_app()
 
 
 def get_db():
     if "db" not in g:
-        g.db = sqlite3.connect(DATABASE)
+        g.db = sqlite3.connect(current_app.config["DATABASE"])
         g.db.row_factory = sqlite3.Row
         g.db.execute("PRAGMA foreign_keys = ON")
     return g.db
@@ -74,10 +94,10 @@ def require_token(view):
     def protected(*args, **kwargs):
         header = request.headers.get("Authorization", "")
         parts = header.split()
-        if len(parts) != 2 or parts[0].lower() != "bearer" or not JWT_SECRET:
+        if len(parts) != 2 or parts[0].lower() != "bearer" or not current_app.config["JWT_SECRET"]:
             return jsonify({"error": "missing or invalid token"}), 401
         try:
-            claims = jwt.decode(parts[1], JWT_SECRET, algorithms=["HS256"], options={"require": ["sub", "exp"]})
+            claims = jwt.decode(parts[1], current_app.config["JWT_SECRET"], algorithms=["HS256"], options={"require": ["sub", "exp"]})
             g.user_id = claims["sub"]
             g.role = claims.get("role", "user")
         except jwt.ExpiredSignatureError:
@@ -263,8 +283,8 @@ def login():
 
     # Success: establish and return authenticated identity.
     # No password, no password_hash in response.
-    if not JWT_SECRET:
+    if not current_app.config["JWT_SECRET"]:
         return jsonify({"error": "JWT secret is not configured"}), 500
     payload = {"sub": str(row["id"]), "role": row["role"], "exp": datetime.now(timezone.utc) + timedelta(hours=1)}
-    token = jwt.encode(payload, JWT_SECRET, algorithm="HS256")
+    token = jwt.encode(payload, current_app.config["JWT_SECRET"], algorithm="HS256")
     return jsonify({"id": row["id"], "username": row["username"], "role": row["role"], "token": token}), 200
