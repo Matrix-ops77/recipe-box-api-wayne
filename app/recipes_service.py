@@ -6,11 +6,36 @@ without an HTTP request in sight.
 """
 
 from .db import get_db
-from .recipes_data import insert_recipe
+from .recipes_data import (
+    delete_recipe_row,
+    get_recipe_owner,
+    get_recipe_row,
+    insert_recipe,
+    list_recipes_rows,
+    update_recipe_row,
+)
 
 
 class ValidationError(Exception):
     """The input does not make a valid recipe."""
+
+
+class NotFoundError(Exception):
+    """There is no such recipe."""
+
+
+class ForbiddenError(Exception):
+    """The caller may not touch this recipe."""
+
+
+def list_recipes_service():
+    """Every recipe, oldest id first."""
+    return list_recipes_rows(get_db())
+
+
+def get_recipe_service(recipe_id):
+    """One recipe, or None if there is no such id."""
+    return get_recipe_row(get_db(), recipe_id)
 
 
 def create_recipe_service(data, owner_id):
@@ -36,3 +61,45 @@ def create_recipe_service(data, owner_id):
         is_public,
         owner_id,
     )
+
+
+def update_recipe_service(recipe_id, data, current_user):
+    """Apply an update to a recipe, enforcing the ownership rules."""
+    if not data:
+        raise ValidationError("a JSON body is required")
+
+    db = get_db()
+    existing = get_recipe_owner(db, recipe_id)
+    if existing is None:
+        raise NotFoundError("recipe not found")
+
+    owner_id = existing["owner_id"]
+    if current_user["role"] != "admin" and str(owner_id) != current_user["id"]:
+        raise ForbiddenError("you can only edit your own recipes")
+
+    row = update_recipe_row(db, recipe_id, data)
+    if row is None:
+        if not any(
+            key in data
+            for key in ("title", "ingredients", "instructions", "is_public")
+        ):
+            raise ValidationError("nothing to update")
+        raise NotFoundError("recipe not found")
+
+    return row
+
+
+def delete_recipe_service(recipe_id, current_user):
+    """Delete a recipe, enforcing the ownership rules."""
+    db = get_db()
+    existing = get_recipe_owner(db, recipe_id)
+    if existing is None:
+        raise NotFoundError("recipe not found")
+
+    owner_id = existing["owner_id"]
+    if current_user["role"] != "admin" and str(owner_id) != current_user["id"]:
+        raise ForbiddenError("you can only delete your own recipes")
+
+    deleted = delete_recipe_row(db, recipe_id)
+    if deleted == 0:
+        raise NotFoundError("recipe not found")

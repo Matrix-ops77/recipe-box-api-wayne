@@ -1,7 +1,8 @@
-"""Authentication and authorization helpers.
+"""Authentication helpers for the request boundary.
 
-These read the active app config through current_app, so they work with
-any app the factory builds - development, testing, or production.
+These check the incoming request - is there a valid bearer token? - and
+put the caller's identity where the rest of the app can find it. Business
+rules about who may edit what live in the service layer.
 """
 
 from functools import wraps
@@ -29,13 +30,3 @@ def require_token(view):
             return jsonify({"error": "missing or invalid token"}), 401
         return view(*args, **kwargs)
     return protected
-
-
-def enforce_owner_or_admin(owner_id):
-    """Return an error response if the caller does not own the resource."""
-    is_owner = owner_id is not None and str(owner_id) == g.user_id
-    is_admin = getattr(g, "role", "user") == "admin"
-
-    if not (is_owner or is_admin):
-        return jsonify({"error": "forbidden"}), 403
-    return None
