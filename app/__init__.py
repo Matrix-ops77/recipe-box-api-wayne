@@ -11,9 +11,10 @@ from datetime import datetime, timedelta, timezone
 from functools import wraps
 
 import jwt
-from dotenv import load_dotenv
 from flask import Flask, current_app, g, jsonify, request
 from werkzeug.security import generate_password_hash, check_password_hash
+
+from .config import CONFIG, DevelopmentConfig
 
 
 def get_db():
@@ -65,21 +66,25 @@ def enforce_owner_or_admin(owner_id):
 def create_app(config_name=None):
     """Build and return the Recipe Box API application.
 
-    Each call creates an independent app with its own configuration, so a test
-    can ask for a different DATABASE or secret than development does.
-    For now config_name is accepted but not used.
+    Each call creates an independent app with its own configuration, so a
+    test can ask for a different database or secret than development does.
+
+    config_name picks the environment: "development" (the default),
+    "testing", or "production". It can also be a config class, or a dict of
+    overrides applied on top of the development defaults.
     """
-    load_dotenv()
-    JWT_SECRET = os.getenv("JWT_SECRET")
-
-    DATABASE = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "recipes.db"
-    )
-
     app = Flask(__name__)
-    app.config["JWT_SECRET"] = JWT_SECRET
-    app.config["DATABASE"] = DATABASE
-    app.config["TESTING"] = False
+
+    if config_name is None:
+        config_name = os.getenv("APP_ENV", "development")
+
+    if isinstance(config_name, str):
+        app.config.from_object(CONFIG.get(config_name, DevelopmentConfig))
+    elif isinstance(config_name, dict):
+        app.config.from_object(DevelopmentConfig)
+        app.config.update(config_name)
+    else:
+        app.config.from_object(config_name)
 
     @app.teardown_appcontext
     def close_db(exception):
