@@ -11,8 +11,8 @@ blueprints: auth for register/login, recipes for everything else.
 from flask import Flask, jsonify
 
 from .config import CONFIG, DevelopmentConfig
-from .db import close_db, init_db
-from .extensions import db
+from .bootstrap import init_db
+from .extensions import db, migrate
 from .routes.auth import auth_bp
 from .routes.recipes import recipes_bp
 
@@ -42,9 +42,7 @@ def create_app(config_name="development"):
         app.config["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{database_path}"
 
     db.init_app(app)
-
-    # Close the SQLite connection when the app context ends.
-    app.teardown_appcontext(close_db)
+    migrate.init_app(app, db)
 
     # A test app is thrown away after the run, so it gets a database that is
     # created and seeded for it. The development database is never touched.

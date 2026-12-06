@@ -1,19 +1,14 @@
-"""Create and seed recipes.db. Run once after cloning: python init_db.py
-
-The schema and the seed data live in app/db.py, so this script and the
-test database can never disagree about what the tables look like.
-"""
-
+"""Create and seed the development database using ORM models."""
 from app import create_app
-from app.db import get_db, init_db
+from app.bootstrap import init_db
+from app.models import Recipe
+from app.extensions import db
 
 app = create_app("development")
-
 with app.app_context():
-    existing = get_db().execute("SELECT COUNT(*) FROM recipes").fetchone()[0]
-
+    db.create_all()
+    existing = Recipe.query.count()
 init_db(app)
-
 if existing:
     print(f"recipes.db already has {existing} recipes - nothing to do.")
 else:

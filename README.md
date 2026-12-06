@@ -1,39 +1,62 @@
 # Recipe Box API
 
-A small, working Flask + SQLite API for keeping recipes. Full CRUD, clean
-status codes - and **no authentication at all**. Anyone who can reach it can
-read, change, or delete anything. In BE104 you fix that: real users, hashed
-passwords, JSON Web Tokens, ownership rules, and middleware.
+Wayne's Maestro BE105 project: Flask, SQLite, SQLAlchemy ORM, JWT authentication, and recipe CRUD.
 
-## Run it
+## Quick start
 
-```
+Python 3.12 is the recommended workspace environment. From the project root:
+
+~~~bash
+python3.12 -m venv .venv312
+source .venv312/bin/activate
+python -m pip install -r requirements-dev.txt
+~~~
+
+If .env does not exist, copy .env.example to .env and set your own JWT_SECRET. Never commit .env or a real token.
+
+~~~bash
 python init_db.py
-python app.py
-```
+python -m flask --app app:create_app run --no-reload
+~~~
 
-Requires Python 3.10+ and Flask (`pip install -r requirements.txt`).
+Local API: http://127.0.0.1:5000
 
-## Try it
+## Test without touching development data
 
-```
-curl http://127.0.0.1:5000/recipes
-curl http://127.0.0.1:5000/recipes/1
-curl -X POST http://127.0.0.1:5000/recipes -H "Content-Type: application/json" \
-     -d '{"title": "Toast", "ingredients": "bread"}'
-curl -X DELETE http://127.0.0.1:5000/recipes/1
-```
+~~~bash
+.venv312/bin/python -m pytest -q
+~~~
 
-## Endpoints
+The test suite uses a disposable test database and verifies the development database is unchanged. Do not run multiple test suites at the same time: their test file is shared.
 
-| Method | Path | Success | Errors |
+In VS Code, open the Testing panel or use Command Palette > Tasks: Run Task > Recipe Box: Run tests. Use Recipe Box: Start API to run Flask, or F5 and Recipe Box: Debug Flask to debug.
+
+## API endpoints
+
+| Method | Path | Success | Common errors |
 |---|---|---|---|
+| POST | /register | 201 | 400, 409 |
+| POST | /login | 200 | 400, 401 |
 | GET | /recipes | 200 | |
-| GET | /recipes/&lt;id&gt; | 200 | 404 |
-| POST | /recipes | 201 | 400 bad body · 409 duplicate title |
-| PATCH | /recipes/&lt;id&gt; | 200 | 400 · 404 · 409 |
-| DELETE | /recipes/&lt;id&gt; | 204 | 404 |
+| GET | /recipes/<id> | 200 | 404 |
+| POST | /recipes | 201 | 400, 401, 409 |
+| PATCH | /recipes/<id> | 200 | 400, 401, 403, 404, 409 |
+| DELETE | /recipes/<id> | 204 | 401, 403, 404 |
 
-`is_public` is stored on every recipe but nothing enforces it yet - by the end
-of Unit 3, private recipes will only be visible to their owners.
-# Wayne's recipe-box API
+Recipe writes require a Bearer JWT from /login. Update and delete also require the owner or admin role. Read endpoints currently return all recipes, including those marked private; visibility enforcement remains a separate coursework concern. Do not expose this learning project publicly as-is.
+
+## Project map
+
+- app/__init__.py: application factory and per-environment configuration.
+- app/config.py: local, testing and production settings.
+- app/extensions.py: shared SQLAlchemy object.
+- app/models.py: User and Recipe model classes.
+- app/bootstrap.py: create tables and seed starter recipes when empty.
+- app/routes/: HTTP requests and JSON responses.
+- app/services/: validation, queries, ownership checks and ORM session writes.
+- app/middleware.py: JWT validation.
+- tests/: automated API and database-isolation tests.
+
+## Study reminders
+
+.all() returns a list; .first() or session.get() returns one object or None. Use session.add(), session.delete(), commit(), and rollback() to manage writes. Preserve the API response contract during refactors.

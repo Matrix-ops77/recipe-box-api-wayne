@@ -8,7 +8,7 @@ These functions only translate HTTP: read the request, call the service,
 map a domain outcome to a status code, build the response.
 """
 
-import sqlite3
+from sqlalchemy.exc import IntegrityError
 
 from flask import Blueprint, g, jsonify, request
 
@@ -29,11 +29,11 @@ recipes_bp = Blueprint("recipes", __name__, url_prefix="/recipes")
 
 def recipe_to_dict(row):
     return {
-        "id": row["id"],
-        "title": row["title"],
-        "ingredients": row["ingredients"],
-        "instructions": row["instructions"],
-        "is_public": bool(row["is_public"]),
+        "id": row.id,
+        "title": row.title,
+        "ingredients": row.ingredients,
+        "instructions": row.instructions,
+        "is_public": bool(row.is_public),
     }
 
 
@@ -64,7 +64,7 @@ def create_recipe():
         row = create_recipe_service(data, g.user_id)
     except ValidationError as exc:
         return jsonify({"error": str(exc)}), 400
-    except sqlite3.IntegrityError:
+    except IntegrityError:
         return jsonify({"error": "a recipe with that title already exists"}), 409
     return jsonify(recipe_to_dict(row)), 201
 
@@ -81,7 +81,7 @@ def update_recipe(recipe_id):
         return jsonify({"error": str(exc)}), 403
     except NotFoundError as exc:
         return jsonify({"error": str(exc)}), 404
-    except sqlite3.IntegrityError:
+    except IntegrityError:
         return jsonify({"error": "a recipe with that title already exists"}), 409
     return jsonify(recipe_to_dict(row))
 

@@ -12,3 +12,10 @@ __pycache__/
 # Secrets - never commit these
 .env
 .DS_Store
+
+# Local development and testing
+.venv312/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/

@@ -5,15 +5,9 @@ gives plain values back, so it can be called from a script or a test
 without an HTTP request in sight.
 """
 
-from ..data.recipes import (
-    delete_recipe_row,
-    get_recipe_owner,
-    get_recipe_row,
-    insert_recipe,
-    list_recipes_rows,
-    update_recipe_row,
-)
-from ..db import get_db
+from ..models import Recipe
+from ..extensions import db
+from sqlalchemy.exc import IntegrityError
 
 
 class ValidationError(Exception):
@@ -30,12 +24,12 @@ class ForbiddenError(Exception):
 
 def list_recipes_service():
     """Every recipe, oldest id first."""
-    return list_recipes_rows(get_db())
+    return Recipe.query.order_by(Recipe.id).all()
 
 
 def get_recipe_service(recipe_id):
     """One recipe, or None if there is no such id."""
-    return get_recipe_row(get_db(), recipe_id)
+    return Recipe.query.filter_by(id=recipe_id).first()
 
 
 def create_recipe_service(data, owner_id):
@@ -53,53 +47,48 @@ def create_recipe_service(data, owner_id):
     instructions = data.get("instructions", "")
     is_public = 1 if data.get("is_public", True) else 0
 
-    return insert_recipe(
-        get_db(),
-        title,
-        ingredients,
-        instructions,
-        is_public,
-        owner_id,
-    )
+    new_recipe = Recipe(title=title, ingredients=ingredients,
+                        instructions=instructions, is_public=is_public,
+                        owner_id=owner_id)
+    db.session.add(new_recipe)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        raise
+    return new_recipe
 
 
 def update_recipe_service(recipe_id, data, current_user):
-    """Apply an update to a recipe, enforcing the ownership rules."""
     if not data:
         raise ValidationError("a JSON body is required")
-
-    db = get_db()
-    existing = get_recipe_owner(db, recipe_id)
-    if existing is None:
+    recipe = db.session.get(Recipe, recipe_id)
+    if recipe is None:
         raise NotFoundError("recipe not found")
-
-    owner_id = existing["owner_id"]
-    if current_user["role"] != "admin" and str(owner_id) != current_user["id"]:
+    if current_user["role"] != "admin" and (recipe.owner is None or str(recipe.owner.id) != current_user["id"]):
         raise ForbiddenError("you can only edit your own recipes")
-
-    row = update_recipe_row(db, recipe_id, data)
-    if row is None:
-        if not any(
-            key in data
-            for key in ("title", "ingredients", "instructions", "is_public")
-        ):
-            raise ValidationError("nothing to update")
-        raise NotFoundError("recipe not found")
-
-    return row
+    fields = ("title", "ingredients", "instructions", "is_public")
+    if not any(key in data for key in fields):
+        raise ValidationError("nothing to update")
+    for key in fields:
+        if key in data:
+            value = data[key]
+            if key == "is_public":
+                value = 1 if value else 0
+            setattr(recipe, key, value)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        raise
+    return recipe
 
 
 def delete_recipe_service(recipe_id, current_user):
-    """Delete a recipe, enforcing the ownership rules."""
-    db = get_db()
-    existing = get_recipe_owner(db, recipe_id)
-    if existing is None:
+    recipe = db.session.get(Recipe, recipe_id)
+    if recipe is None:
         raise NotFoundError("recipe not found")
-
-    owner_id = existing["owner_id"]
-    if current_user["role"] != "admin" and str(owner_id) != current_user["id"]:
+    if current_user["role"] != "admin" and (recipe.owner is None or str(recipe.owner.id) != current_user["id"]):
         raise ForbiddenError("you can only delete your own recipes")
-
-    deleted = delete_recipe_row(db, recipe_id)
-    if deleted == 0:
-        raise NotFoundError("recipe not found")
+    db.session.delete(recipe)
+    db.session.commit()

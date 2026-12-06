@@ -17,12 +17,9 @@ def test_testing_app_is_marked_as_testing(app):
 
 def test_init_db_created_the_tables(app):
     with app.app_context():
-        from app.db import get_db
-
-        names = {
-            row["name"]
-            for row in get_db().execute("SELECT name FROM sqlite_master WHERE type = 'table'")
-        }
+        from app.extensions import db
+        from sqlalchemy import inspect
+        names = set(inspect(db.engine).get_table_names())
     assert "recipes" in names
     assert "users" in names
 

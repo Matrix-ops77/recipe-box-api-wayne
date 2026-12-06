@@ -33,9 +33,9 @@ def register():
     return (
         jsonify(
             {
-                "id": row["id"],
-                "username": row["username"],
-                "email": row["email"],
+                "id": row.id,
+                "username": row.username,
+                "email": row.email,
             }
         ),
         201,
@@ -64,4 +64,4 @@ def login():
     if not secret:
         return jsonify({"error": "JWT secret is not configured"}), 500
     token = issue_token(user, secret)
-    return jsonify({"id": user["id"], "username": user["username"], "role": user["role"], "token": token}), 200
+    return jsonify({"id": user.id, "username": user.username, "role": user.role, "token": token}), 200
