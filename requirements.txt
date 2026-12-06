@@ -1,3 +1,5 @@
 flask
 PyJWT
 python-dotenv
+
+Flask-SQLAlchemy==3.1.1

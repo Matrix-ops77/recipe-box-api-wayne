@@ -12,6 +12,7 @@ from flask import Flask, jsonify
 
 from .config import CONFIG, DevelopmentConfig
 from .db import close_db, init_db
+from .extensions import db
 from .routes.auth import auth_bp
 from .routes.recipes import recipes_bp
 
@@ -35,6 +36,12 @@ def create_app(config_name="development"):
         app.config.update(config_name)
     else:
         app.config.from_object(config_name)
+
+    database_path = app.config.get("DATABASE")
+    if database_path:
+        app.config["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{database_path}"
+
+    db.init_app(app)
 
     # Close the SQLite connection when the app context ends.
     app.teardown_appcontext(close_db)
