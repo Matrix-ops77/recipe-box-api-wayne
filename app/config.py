@@ -40,6 +40,12 @@ class Config:
     CACHE_TYPE = "SimpleCache"
     CACHE_DEFAULT_TIMEOUT = 30
 
+    # Rate limiting. The limiter counts requests per client IP and keeps
+    # those counters in memory. The headers are turned on so a client can
+    # see how many attempts it has left before it gets blocked.
+    RATELIMIT_ENABLED = True
+    RATELIMIT_HEADERS_ENABLED = True
+
     TESTING = False
     DEBUG = False
 

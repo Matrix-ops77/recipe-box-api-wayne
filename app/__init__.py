@@ -12,7 +12,7 @@ from flask import Flask, jsonify
 
 from .config import CONFIG, DevelopmentConfig
 from .bootstrap import init_db
-from .extensions import cache, db, migrate
+from .extensions import cache, db, limiter, migrate
 from .routes.auth import auth_bp
 from .routes.recipes import recipes_bp
 
@@ -44,6 +44,7 @@ def create_app(config_name="development"):
     db.init_app(app)
     migrate.init_app(app, db)
     cache.init_app(app)
+    limiter.init_app(app)
 
     # A test app is thrown away after the run, so it gets a database that is
     # created and seeded for it. The development database is never touched.
