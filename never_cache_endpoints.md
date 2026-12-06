@@ -21,6 +21,14 @@ cache, with the reason for each one.
 - `DELETE /recipes/<id>` - it writes, and it answers 204 with no body. A
   cached 204 would tell the caller the recipe is gone when it might not be,
   and it would hide that somebody else already deleted it.
+- `GET /recipes/<id>/ratings` - it reads the ratings for one recipe and
+  works out the average from them. The ratings change every time somebody
+  rates, so a cached copy would show a stale average, and the whole point
+  of the number is that it is true right now. It is also a read, so there
+  is nothing to gain from caching it either.
+- `POST /recipes/<id>/ratings` - it writes a new rating. A cached 201
+  would tell a caller their rating was saved when it was not, and a cached
+  400 would report a value as out of range when it is not.
 
 `GET /recipes` is the only endpoint in this project that gets a cached copy,
 and that copy is dropped after any successful write.
@@ -36,8 +44,13 @@ NEVER_CACHE_ENDPOINTS = frozenset({
 })
 ```
 
-The auth endpoints (`/register` and `/login`) live in a different blueprint,
-so they are never decorated with `@cache.cached` in the first place.
+The auth endpoints (`/register` and `/login`) live in a different
+blueprint, so they are never decorated with `@cache.cached` in the first
+place. The rating endpoints live in their own blueprint too
+(`app/routes/ratings.py`), and they are never decorated either - so
+`GET /recipes/<id>/ratings` is always read fresh from the database. There
+is a test in `tests/test_ratings.py` that changes a rating straight in the
+database and checks that the next GET shows the new value.
 
 There is also a test that asserts `recipes.list_recipes` is the only recipe
 endpoint that is *not* on that list, so a new endpoint cannot quietly start

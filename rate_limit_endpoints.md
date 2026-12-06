@@ -13,10 +13,19 @@ reason for each one and what the limit costs a normal user.
   real person, so an hour is a more natural window than a minute, and 10 an
   hour still stops a bot. The cost is a shared IP - a school lab or an
   office behind one router - can only sign up 10 people in the same hour.
+- `POST /recipes/<id>/ratings` - limited to **5 per minute**. This one
+  stops a bot from filling one recipe with thousands of ratings. The
+  ratings are anonymous, so there is no token to check and the limit is the
+  only thing standing in the way. The cost is that a shared IP shares one
+  counter, so if people in an office or a school lab rate at the same time
+  one of them gets a 429 and has to wait a few seconds and try again.
+  Rating is a rare action, so that is a small price.
 
 Everything else is unlimited on purpose. `GET /recipes` and
 `GET /recipes/<id>` are how people browse, and protecting them would mean
-blocking normal reading for no real gain.
+blocking normal reading for no real gain. The rating GET is unlimited for
+the same reason: the ratings list changes every time somebody rates, so
+there is nothing worth caching and nothing worth blocking.
 
 The limits live in the code as decorators on the routes, in
 `app/routes/auth.py`:
@@ -31,6 +40,15 @@ def login():
 @auth_bp.post("/register")
 @limiter.limit("10 per hour")
 def register():
+    ...
+```
+
+and in `app/routes/ratings.py`:
+
+```python
+@ratings_bp.post("/<int:recipe_id>/ratings")
+@limiter.limit("5 per minute")
+def create_rating(recipe_id):
     ...
 ```
 
@@ -64,4 +82,5 @@ Retry-After: 49
 ```
 
 There are tests in `tests/test_rate_limit.py` that check the 429 and those
-headers, and that the read endpoints are never limited.
+headers, and that the read endpoints are never limited. The rating limit
+has the same tests in `tests/test_ratings.py`.

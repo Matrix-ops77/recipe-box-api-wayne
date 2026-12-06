@@ -5,7 +5,8 @@ and it trusts everyone. There is no authentication and no authorization yet.
 That is the point: you will add both, lesson by lesson, in Units 2 and 3.
 
 The app is built by a factory (create_app) and the routes live in
-blueprints: auth for register/login, recipes for everything else.
+blueprints: auth for register and login, recipes for the recipes, and
+ratings for the star ratings people leave on a recipe.
 """
 
 from flask import Flask, jsonify
@@ -14,6 +15,7 @@ from .config import CONFIG, DevelopmentConfig
 from .bootstrap import init_db
 from .extensions import cache, db, limiter, migrate
 from .routes.auth import auth_bp
+from .routes.ratings import ratings_bp
 from .routes.recipes import recipes_bp
 
 
@@ -52,9 +54,12 @@ def create_app(config_name="development"):
         init_db(app)
 
     # Blueprints. The recipes blueprint carries url_prefix="/recipes", so its
-    # routes land on exactly the paths the API has always used.
+    # routes land on exactly the paths the API has always used. The ratings
+    # blueprint carries the same prefix, so its routes land on
+    # /recipes/<id>/ratings.
     app.register_blueprint(auth_bp)
     app.register_blueprint(recipes_bp)
+    app.register_blueprint(ratings_bp)
 
     @app.get("/")
     def hello():
