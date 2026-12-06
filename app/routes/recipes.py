@@ -23,8 +23,31 @@ from ..services.recipes import (
     update_recipe_service,
 )
 from ..middleware import require_token
+from ..extensions import cache
 
 recipes_bp = Blueprint("recipes", __name__, url_prefix="/recipes")
+
+# The caching policy for this blueprint, in one place.
+#
+# GET /recipes is the only endpoint with a cached copy: everybody asking
+# gets the same answer, and it only changes when somebody writes. Every
+# other endpoint is on the never-cache list, so it is never served from the
+# cache - the list states the rule in code instead of leaving it to "we
+# just did not decorate it".
+NEVER_CACHE_ENDPOINTS = frozenset({
+    "recipes.get_recipe",
+    "recipes.create_recipe",
+    "recipes.update_recipe",
+    "recipes.delete_recipe",
+})
+
+# The endpoints that change the recipe list. After one of these succeeds,
+# the cached list is out of date and has to go.
+INVALIDATING_ENDPOINTS = frozenset({
+    "recipes.create_recipe",
+    "recipes.update_recipe",
+    "recipes.delete_recipe",
+})
 
 
 def recipe_to_dict(row):
@@ -43,6 +66,7 @@ def current_user():
 
 
 @recipes_bp.get("")
+@cache.cached(timeout=30)
 def list_recipes():
     rows = list_recipes_service()
     return jsonify([recipe_to_dict(r) for r in rows])
@@ -96,3 +120,23 @@ def delete_recipe(recipe_id):
     except NotFoundError as exc:
         return jsonify({"error": str(exc)}), 404
     return "", 204
+
+
+@recipes_bp.after_request
+def invalidate_the_cached_list(response):
+    """Drop the cached recipe list after a write that really changed it.
+
+    This hook runs after the view returned, which is after the service
+    layer committed. That order is the whole point: the cache is only
+    dropped when the database actually holds the new rows.
+
+    Clearing before the write instead would be wrong twice over. If the
+    write fails - 400, 403, 404 or 409 - the database still holds the old
+    rows, so the cached copy was still correct and there was nothing to
+    invalidate. And a GET that lands between the clear and the commit
+    re-caches the old rows, so the cache is stale again the moment the
+    commit lands, until the timeout expires.
+    """
+    if request.endpoint in INVALIDATING_ENDPOINTS and response.status_code < 400:
+        cache.clear()
+    return response

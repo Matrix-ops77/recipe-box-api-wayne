@@ -35,6 +35,11 @@ class Config:
     # in the repo - create_app() refuses to start if it is missing.
     JWT_SECRET = os.getenv("JWT_SECRET")
 
+    # Caching. SimpleCache keeps the cached list in this process's memory
+    # and drops it when the process restarts - fine for local dev.
+    CACHE_TYPE = "SimpleCache"
+    CACHE_DEFAULT_TIMEOUT = 30
+
     TESTING = False
     DEBUG = False
 
@@ -50,6 +55,11 @@ class TestingConfig(Config):
 
     TESTING = True
     DATABASE = os.path.join(BASE_DIR, "test_recipes.db")
+
+    # No caching in the ordinary tests, so a cached response can never
+    # decide what a later test sees. The caching behaviour gets its own app
+    # with a real cache behind it in tests/test_caching.py.
+    CACHE_TYPE = "NullCache"
 
 
 class ProductionConfig(Config):
