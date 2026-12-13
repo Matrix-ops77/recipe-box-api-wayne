@@ -50,3 +50,33 @@ establish parallel execution of Python bytecode.
 uv run --python 3.12 --with-requirements async_lab/requirements.txt async_lab/threaded_io.py
 uv run --python 3.12 --with-requirements async_lab/requirements.txt async_lab/threaded_cpu_demo.py
 ```
+
+## Week 3, Lesson 4 — Coroutines, await, and one entry point
+
+Verified in the VS Code terminal with python3 -u async_lab/coroutines.py.
+
+| Step | Output |
+| --- | --- |
+| Awaited coroutine | main: waiting for compute_twice, compute_twice: waiting for get_number, get_number: returning 7, Final result from main: 14 |
+| Bare call, never awaited | RuntimeWarning: coroutine 'say_hello' was never awaited, and no message from inside say_hello |
+
+The chain runs top down and the value comes back up: 7 from get_number, 14
+from compute_twice, then out to ordinary Python through asyncio.run.
+
+## Week 3, Lesson 5 — Stall the event loop on purpose
+
+Verified in the VS Code terminal with python3 -u async_lab/event_loop.py,
+same script and Python 3.9.6 for every row.
+
+| Version | Print order | Elapsed seconds |
+| --- | --- | ---: |
+| One worker awaited twice | A1, A2, B1, B2 | 2.0016 |
+| Worker A switched to time.sleep(1) | A1, A2, B1, B2 | 2.0027 |
+| Two workers, three steps each | A1, A2, A3, B1, B2, B3 | 4.0049 |
+| Same file after adding the rule comment | A1, A2, A3, B1, B2, B3 | 4.0046 |
+
+The blocking swap changed nothing visible because main awaited worker A to
+completion before calling worker B, so no other coroutine was runnable while
+the loop was frozen. A side comparison with asyncio.gather ran in 1.0014
+seconds with the order A1, B1, A2, B2, which is the shape where the loop
+actually switches. This unit stays on plain awaits.
