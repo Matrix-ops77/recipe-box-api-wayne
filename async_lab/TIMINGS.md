@@ -93,3 +93,24 @@ Verified in the VS Code terminal with python3 -u async_lab/gather_demo.py.
 The total tracks the longest wait, not the sum of the waits. A second run
 outside VS Code measured 3.0014 seconds. gather returns the results in the
 order the awaitables were passed in, not the order they finished.
+
+## Week 3, Lesson 7 - Concurrent HTTP with httpx
+
+Verified in the VS Code terminal with python3 -m async_lab.async_http against
+the local slow service, three nutrition calls (eggs, milk, bread), each about
+one second. Timers cover the whole async with block.
+
+| Version | Elapsed seconds |
+| --- | ---: |
+| Sequential sync httpx (Lesson 2 baseline) | 3.0203 |
+| Sequential async httpx, one await after another | 3.1344 |
+| Threaded, ThreadPoolExecutor with 3 workers (Lesson 3) | 1.0117 |
+| Async httpx, concurrent via asyncio.gather | 1.0514 |
+
+An async client on its own does not speed anything up. Awaiting the three
+requests one after another cost the same as the synchronous version, because
+the wait is still paid one call at a time. Handing the three requests to
+asyncio.gather overlapped the waits, so the total dropped to about the
+slowest call, the same result the thread pool gave.
+
+Both runs returned status 200 for all three requests.
