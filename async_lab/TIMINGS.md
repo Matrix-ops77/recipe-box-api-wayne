@@ -80,3 +80,16 @@ completion before calling worker B, so no other coroutine was runnable while
 the loop was frozen. A side comparison with asyncio.gather ran in 1.0014
 seconds with the order A1, B1, A2, B2, which is the shape where the loop
 actually switches. This unit stays on plain awaits.
+
+## Week 3, Lesson 6 — Tasks and asyncio.gather
+
+Verified in the VS Code terminal with python3 -u async_lab/gather_demo.py.
+
+| Workload | Elapsed seconds |
+| --- | ---: |
+| Three concurrent sleeps of 1s, 2s and 3s | 3.0013 |
+| Same three sleeps one after another (expected) | about 6 |
+
+The total tracks the longest wait, not the sum of the waits. A second run
+outside VS Code measured 3.0014 seconds. gather returns the results in the
+order the awaitables were passed in, not the order they finished.
