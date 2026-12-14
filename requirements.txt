@@ -1,4 +1,5 @@
-flask
+flask[async]
+httpx
 PyJWT
 python-dotenv
 

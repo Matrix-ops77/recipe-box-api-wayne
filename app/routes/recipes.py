@@ -8,9 +8,11 @@ These functions only translate HTTP: read the request, call the service,
 map a domain outcome to a status code, build the response.
 """
 
-from sqlalchemy.exc import IntegrityError
+import asyncio
 
-from flask import Blueprint, g, jsonify, request
+import httpx
+from flask import Blueprint, current_app, g, jsonify, request
+from sqlalchemy.exc import IntegrityError
 
 from ..services.recipes import (
     ForbiddenError,
@@ -63,6 +65,22 @@ def recipe_to_dict(row):
 def current_user():
     """The authenticated caller, as plain values the services can use."""
     return {"id": g.user_id, "role": getattr(g, "role", "user")}
+
+
+@recipes_bp.get("/async-test")
+async def async_test():
+    ingredients = ("eggs", "milk", "bread")
+    base_url = current_app.config["SLOW_SERVICE_URL"]
+
+    async with httpx.AsyncClient(base_url=base_url, timeout=5.0) as client:
+        responses = await asyncio.gather(
+            *(client.get(f"/nutrition/{ingredient}") for ingredient in ingredients)
+        )
+
+    for response in responses:
+        response.raise_for_status()
+
+    return jsonify([response.json() for response in responses])
 
 
 @recipes_bp.get("")

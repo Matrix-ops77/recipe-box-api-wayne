@@ -15,6 +15,7 @@ from .config import CONFIG, DevelopmentConfig
 from .bootstrap import init_db
 from .extensions import cache, db, limiter, migrate
 from .routes.auth import auth_bp
+from .routes.async_views import async_views_bp
 from .routes.ratings import ratings_bp
 from .routes.recipes import recipes_bp
 
@@ -60,6 +61,7 @@ def create_app(config_name="development"):
     app.register_blueprint(auth_bp)
     app.register_blueprint(recipes_bp)
     app.register_blueprint(ratings_bp)
+    app.register_blueprint(async_views_bp)
 
     @app.get("/")
     def hello():

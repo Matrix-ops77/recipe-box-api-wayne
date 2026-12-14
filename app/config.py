@@ -31,6 +31,11 @@ class Config:
     # Where the SQLite file lives. Override per environment as needed.
     DATABASE = os.getenv("DATABASE_PATH") or os.path.join(BASE_DIR, "recipes.db")
 
+    # Base URL for the deliberately slow nutrition service.
+    SLOW_SERVICE_URL = (
+        os.getenv("SLOW_SERVICE_URL") or "http://127.0.0.1:5001"
+    )
+
     # The JWT signing key. It is read from the environment so it is never
     # in the repo - create_app() refuses to start if it is missing.
     JWT_SECRET = os.getenv("JWT_SECRET")

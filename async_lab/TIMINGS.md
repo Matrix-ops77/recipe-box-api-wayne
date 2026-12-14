@@ -114,3 +114,27 @@ asyncio.gather overlapped the waits, so the total dropped to about the
 slowest call, the same result the thread pool gave.
 
 Both runs returned status 200 for all three requests.
+
+## Week 3, Lesson 9 - Async views and their limits
+
+Verified in the VS Code terminal against Flask on port 5000 and the local
+slow service on port 5001. Both routes requested eggs, milk, and bread.
+
+| Flask async view | Route elapsed (s) | Curl total (s) |
+| --- | ---: | ---: |
+| GET /async/nutrition | 1.0444 | 1.082225 |
+| GET /async/nutrition-with-blocking-db | 2.0466 | 2.049010 |
+
+GET /recipes/async-test also returned HTTP 200 with all three results
+and a shell wall time of 1.13 seconds.
+
+The first view used httpx.AsyncClient and asyncio.gather, so the three
+one-second HTTP waits overlapped inside one request. The second view still
+overlapped the HTTP waits, but its synchronous SQLite query called
+pause_one_second() and blocked the event loop for about one second first.
+The query returned the sentinel value 1 and added about one full second.
+The three HTTP calls still overlapped with one another after the query.
+
+Async makes waiting work overlap inside one request. It does not create
+unlimited server capacity. Never run blocking work directly inside an async
+view. Use an async library or move the blocking call to a worker.
